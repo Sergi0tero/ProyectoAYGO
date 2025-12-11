@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TF-Inspector - Análisis de Terraform</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 1200px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+        }
+        .input-area {
+            margin-bottom: 20px;
+        }
+        textarea {
+            width: 100%;
+            min-height: 300px;
+            padding: 20px;
+            border: 2px solid #667eea;
+            border-radius: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            resize: vertical;
+        }
+        textarea:focus {
+            outline: none;
+            border-color: #764ba2;
+            box-shadow: 0 0 10px rgba(102, 126, 234, 0.3);
+        }
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 50px;
+            font-size: 1.1em;
+            cursor: pointer;
+            width: 100%;
+            transition: transform 0.2s;
+        }
+        .btn:hover { transform: translateY(-2px); }
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .results {
+            display: none;
+            margin-top: 30px;
+        }
+        .score {
+            font-size: 4em;
+            font-weight: bold;
+            text-align: center;
+            margin: 20px 0;
+        }
+        .score.good { color: #10b981; }
+        .score.warning { color: #f59e0b; }
+        .score.bad { color: #ef4444; }
+        .issues {
+            background: #f9fafb;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        .issue-item {
+            padding: 10px;
+            margin: 10px 0;
+            border-left: 4px solid #ef4444;
+            background: white;
+            border-radius: 5px;
+        }
+        .recommendation-item {
+            padding: 10px;
+            margin: 10px 0;
+            border-left: 4px solid #10b981;
+            background: white;
+            border-radius: 5px;
+        }
+        .examples {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .example-btn {
+            padding: 8px 16px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.9em;
+        }
+        .example-btn:hover {
+            background: #764ba2;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 TF-Inspector</h1>
+        <p class="subtitle">Análisis inteligente de arquitecturas Infrastructure as Code</p>
+        
+        <div class="examples">
+            <button class="example-btn" onclick="loadExample('good')">📄 Ejemplo Bueno</button>
+            <button class="example-btn" onclick="loadExample('bad')">❌ Ejemplo Malo</button>
+            <button class="example-btn" onclick="loadExample('mixed')">⚠️ Ejemplo Mixto</button>
+            <button class="example-btn" onclick="clearCode()">🗑️ Limpiar</button>
+        </div>
+
+        <div class="input-area">
+            <textarea id="codeInput" placeholder="Pega tu código Terraform aquí...
+
+Ejemplo:
+resource &quot;aws_s3_bucket&quot; &quot;example&quot; {
+  bucket = &quot;my-bucket&quot;
+  acl    = &quot;public-read&quot;
+}"></textarea>
+        </div>
+
+        <button class="btn" id="analyzeBtn">
+            Analizar Arquitectura
+        </button>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p style="margin-top: 10px; color: #666;">Analizando tu infraestructura...</p>
+        </div>
+
+        <div class="results" id="results">
+            <h2>📊 Resultados del Análisis</h2>
+            <div class="score" id="score">--</div>
+            
+            <div class="issues">
+                <h3>🔴 Problemas de Seguridad</h3>
+                <div id="securityIssues"></div>
+            </div>
+
+            <div class="issues" style="margin-top: 20px;">
+                <h3>⚠️ Violaciones de Buenas Prácticas</h3>
+                <div id="violations"></div>
+            </div>
+
+            <div class="issues" style="margin-top: 20px;">
+                <h3>💡 Recomendaciones</h3>
+                <div id="recommendations"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const codeInput = document.getElementById('codeInput');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const loading = document.getElementById('loading');
+        const results = document.getElementById('results');
+
+        const API_ENDPOINT = 'https://6ltlvpyw8g.execute-api.us-east-1.amazonaws.com/prod/analyze';
+
+        const examples = {
+            good: `resource "aws_vpc" "main" {
+  cidr_block           = "10.0.0.0/16"
+  enable_dns_hostnames = true
+
+  tags = {
+    Name        = "production-vpc"
+    Environment = "production"
+  }
+}
+
+resource "aws_subnet" "private" {
+  vpc_id                  = aws_vpc.main.id
+  cidr_block              = "10.0.1.0/24"
+  map_public_ip_on_launch = false
+
+  tags = {
+    Name = "private-subnet"
+  }
+}
+
+resource "aws_s3_bucket" "data" {
+  bucket = "secure-data-bucket"
+  
+  tags = {
+    Name = "data-bucket"
+  }
+}
+
+resource "aws_s3_bucket_versioning" "data" {
+  bucket = aws_s3_bucket.data.id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "data" {
+  bucket = aws_s3_bucket.data.id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}`,
+            bad: `provider "aws" {
+  access_key = "AKIAIOSFODNN7EXAMPLE"
+  secret_key = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+}
+
+resource "aws_security_group" "open" {
+  ingress {
+    from_port   = 0
+    to_port     = 65535
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+
+resource "aws_s3_bucket" "public" {
+  bucket = "my-public-bucket"
+  acl    = "public-read"
+}
+
+resource "aws_db_instance" "database" {
+  engine              = "mysql"
+  instance_class      = "db.t2.micro"
+  username            = "admin"
+  password            = "password123"
+  publicly_accessible = true
+  storage_encrypted   = false
+}`,
+            mixed: `resource "aws_vpc" "main" {
+  cidr_block = "10.0.0.0/16"
+}
+
+resource "aws_subnet" "public" {
+  vpc_id                  = aws_vpc.main.id
+  cidr_block              = "10.0.1.0/24"
+  map_public_ip_on_launch = true
+}
+
+resource "aws_security_group" "web" {
+  vpc_id = aws_vpc.main.id
+
+  ingress {
+    from_port   = 22
+    to_port     = 22
+    cidr_blocks = ["203.0.113.0/24"]
+  }
+
+  ingress {
+    from_port   = 80
+    to_port     = 80
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+
+resource "aws_s3_bucket" "logs" {
+  bucket = "application-logs"
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "logs" {
+  bucket = aws_s3_bucket.logs.id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}`
+        };
+
+        function loadExample(type) {
+            codeInput.value = examples[type];
+        }
+
+        function clearCode() {
+            codeInput.value = '';
+        }
+
+        analyzeBtn.addEventListener('click', async () => {
+            const code = codeInput.value.trim();
+            
+            if (!code) {
+                alert('Por favor ingresa código Terraform');
+                return;
+            }
+
+            analyzeBtn.disabled = true;
+            loading.style.display = 'block';
+            results.style.display = 'none';
+
+            try {
+                const response = await fetch(API_ENDPOINT, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        code: code
+                    })
+                });
+
+                const data = await response.json();
+                displayResults(data);
+
+            } catch (error) {
+                alert('Error al analizar: ' + error.message);
+                console.error(error);
+            } finally {
+                loading.style.display = 'none';
+                analyzeBtn.disabled = false;
+            }
+        });
+
+        function displayResults(data) {
+            results.style.display = 'block';
+            
+            const score = data.overall_score || 0;
+            const scoreEl = document.getElementById('score');
+            scoreEl.textContent = score + '/100';
+            
+            if (score >= 80) scoreEl.className = 'score good';
+            else if (score >= 60) scoreEl.className = 'score warning';
+            else scoreEl.className = 'score bad';
+
+            const securityDiv = document.getElementById('securityIssues');
+            securityDiv.innerHTML = data.security_issues?.length > 0 
+                ? data.security_issues.map(issue => `<div class="issue-item">${issue}</div>`).join('')
+                : '<p style="color: #10b981;">✅ No se encontraron problemas de seguridad</p>';
+
+            const violationsDiv = document.getElementById('violations');
+            violationsDiv.innerHTML = data.violations?.length > 0
+                ? data.violations.map(v => `<div class="issue-item">${v}</div>`).join('')
+                : '<p style="color: #10b981;">✅ Cumple con las buenas prácticas</p>';
+
+            const recsDiv = document.getElementById('recommendations');
+            recsDiv.innerHTML = data.recommendations?.length > 0
+                ? data.recommendations.map(r => `<div class="recommendation-item">${r}</div>`).join('')
+                : '<p>No hay recomendaciones adicionales</p>';
+        }
+    </script>
+</body>
+</html>

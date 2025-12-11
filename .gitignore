@@ -1,0 +1,19 @@
+cat > .gitignore << 'EOF'
+# Python
+__pycache__/
+*.py[cod]
+venv/
+*.zip
+
+# Node
+node_modules/
+dist/
+.env
+
+# AWS
+.aws-sam/
+
+# Secrets
+*.pem
+.env.local
+EOF
