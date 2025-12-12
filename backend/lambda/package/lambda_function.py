@@ -4,7 +4,7 @@ import requests
 from typing import Dict
 
 # URL de tu EC2
-EC2_API_URL = os.environ.get('EC2_API_URL', 'http://ec2-34-201-116-205.compute-1.amazonaws.com:8000/analyze')
+EC2_API_URL = os.environ.get('EC2_API_URL', 'http://ec2-44-201-210-111.compute-1.amazonaws.com:8000/analyze')
 
 def lambda_handler(event, context):
     """
