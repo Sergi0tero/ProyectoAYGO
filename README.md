@@ -68,7 +68,7 @@ TF-Inspector es un sistema inteligente para analizar código Terraform que combi
 ### 1. Clonar el Repositorio
 
 ```bash
-git clone https://github.com/tu-usuario/tf-inspector.git
+git clone [https://github.com/tu-usuario/tf-inspector.git](https://github.com/Sergi0tero/ProyectoAYGO.git)
 cd tf-inspector
 ```
 
@@ -76,22 +76,17 @@ cd tf-inspector
 
 ```bash
 cd backend/api
-docker build -t tu-usuario-dockerhub/tf-inspector-api:latest .
-docker push tu-usuario-dockerhub/tf-inspector-api:latest
+docker build -t seanot26/tf-inspector-api:latest .
+docker push seanot26/tf-inspector-api:latest
 ```
 
 ### 3. Desplegar Instancia EC2
 
 **Crear EC2:**
-- Tipo de instancia: `t2.small` (mínimo 2 GB RAM)
-- AMI: Amazon Linux 2023
+- Tipo de instancia: `t3.large` 
 - Security Group: Permitir puerto 8000 desde Lambda (o 0.0.0.0/0 para pruebas)
 - Almacenamiento: 16 GB mínimo
 
-**Conectar por SSH:**
-```bash
-ssh -i tu-llave.pem ec2-user@TU-IP-EC2
-```
 
 **Instalar Docker y ejecutar contenedor:**
 ```bash
@@ -102,9 +97,9 @@ sudo service docker start
 sudo usermod -a -G docker ec2-user
 
 # Cerrar sesión y volver a conectar, luego:
-docker pull tu-usuario-dockerhub/tf-inspector-api:latest
+docker pull seanot26/tf-inspector-api:latest
 docker run -d --name tf-inspector -p 8000:8000 --restart unless-stopped \
-  tu-usuario-dockerhub/tf-inspector-api:latest
+  seanot26/tf-inspector-api:latest
 
 # Verificar que está corriendo
 docker logs -f tf-inspector
@@ -127,7 +122,8 @@ zip lambda_deployment.zip lambda_function.py
 
 **Agregar variable de entorno:**
 - Clave: `EC2_API_URL`
-- Valor: `http://TU-IP-PUBLICA-EC2:8000/analyze`
+- Valor: `http:/IP-PUBLICA-EC2:8000/analyze`
+La IP publica de la EC2 cambia siempre que se reinicie el laboratorio
 
 ### 5. Crear API Gateway
 
@@ -141,7 +137,7 @@ zip lambda_deployment.zip lambda_function.py
 
 Editar `frontend/index.html`:
 ```javascript
-const API_ENDPOINT = 'https://TU-URL-API-GATEWAY/prod/analyze';
+const API_ENDPOINT = '[https://TU-URL-API-GATEWAY/prod/analyze](https://6ltlvpyw8g.execute-api.us-east-1.amazonaws.com/prod/analyze)';
 ```
 
 ### 7. Ejecutar Frontend usando live server
@@ -169,7 +165,7 @@ Analiza código Terraform y devuelve evaluación de seguridad.
 
 **Endpoint:**
 ```
-POST http://TU-IP-EC2:8000/analyze
+POST http://IP-EC2:8000/analyze
 ```
 
 **Request:**
